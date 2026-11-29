@@ -30,6 +30,11 @@ h3{margin:16px 0 8px;font-size:1rem;color:var(--ac)}
 .f a{color:var(--ac);text-decoration:none;font-weight:600;word-break:break-word}
 .sz{color:var(--mut);font-size:.8rem}
 .empty{color:var(--mut);text-align:center;padding:22px}
+.trrow{display:flex;gap:8px;margin-top:10px}
+.trrow input{flex:1;min-width:0;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font:inherit}
+.trbtn{background:var(--ac);color:#fff;border:0;border-radius:10px;padding:10px 16px;font:inherit;cursor:pointer}
+.trmain{font-size:1.25rem;font-weight:700;margin-top:10px}
+.trbox{margin-top:18px;padding:14px}
 footer{text-align:center;color:var(--mut);padding:22px 16px 30px;font-size:.9rem}
 footer a{color:var(--ac);text-decoration:none;font-weight:600}
 </style>
@@ -103,6 +108,38 @@ function fileRow(sub, f, showWhere) {
   return r;
 }
 
+function translator() {
+  const box = el("div", "card trbox");
+  box.appendChild(el("b", "", "🔤 مترجم الكلمات"));
+  const row = el("div", "trrow");
+  const inp = el("input"); inp.type = "text"; inp.maxLength = 100; inp.placeholder = "اكتب كلمة (عربي أو English)";
+  const btn = el("button", "trbtn", "ترجم");
+  const out = el("div"); out.dir = "auto";
+  async function go() {
+    const t = inp.value.trim();
+    if (!t) return;
+    const ar = /[\u0600-\u06FF]/.test(t);
+    out.textContent = "...";
+    try {
+      const r = await fetch("https://api.mymemory.translated.net/get?q=" + encodeURIComponent(t) + "&langpair=" + (ar ? "ar|en" : "en|ar"));
+      const d = await r.json();
+      if (Number(d.responseStatus) !== 200) throw new Error("bad");
+      const main = d.responseData.translatedText;
+      const alts = [...new Set((d.matches || []).map(m => m.translation).filter(x => x && x.length < 60 && x.toLowerCase() !== main.toLowerCase()))].slice(0, 3);
+      out.textContent = "";
+      out.appendChild(el("div", "trmain", main));
+      if (alts.length) out.appendChild(el("div", "sz", "معاني أخرى: " + alts.join(" · ")));
+    } catch (e) {
+      out.textContent = "تعذرت الترجمة الآن (ممكن الحد اليومي انتهى). حاول لاحقاً.";
+    }
+  }
+  btn.onclick = go;
+  inp.onkeydown = e => { if (e.key === "Enter") go(); };
+  row.append(inp, btn);
+  box.append(row, out);
+  return box;
+}
+
 function home() {
   const q = el("input"); q.id = "q"; q.type = "search"; q.placeholder = "🔍 ابحث عن ملزمة...";
   const g = el("div", "grid");
@@ -115,7 +152,7 @@ function home() {
     b.onclick = () => { location.hash = s.k; };
     g.appendChild(b);
   });
-  app.append(q, g, res);
+  app.append(q, g, res, translator());
   loadAll().then(all => {
     SUBJECTS.forEach(s => { counts[s.k].textContent = all[s.k].length + " ملزمة"; });
   }).catch(() => {});
@@ -161,6 +198,7 @@ async function subject(sub) {
     wrap.appendChild(c);
   });
   box.replaceWith(wrap);
+  app.appendChild(translator());
 }
 
 function render() {
