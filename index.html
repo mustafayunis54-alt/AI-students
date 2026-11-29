@@ -5,15 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>طلاب هندسة تقنيات الذكاء الاصطناعي</title>
 <style>
-:root{--bg:#f4f5fb;--card:#fff;--tx:#161a27;--mut:#6b7280;--ac:#4f46e5;--ac2:#7c3aed;--bd:#e4e6ef}
-@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1119;--card:#1a1d2a;--tx:#eceef6;--mut:#9aa1b4;--ac:#818cf8;--ac2:#a78bfa;--bd:#2a2e40}}
+:root{--bg:#f4f5fb;--card:#fff;--tx:#161a27;--mut:#6b7280;--ac:#4f46e5;--ac2:#7c3aed;--bd:#e4e6ef;--ann:#fff4d6;--annt:#6b4e00}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1119;--card:#1a1d2a;--tx:#eceef6;--mut:#9aa1b4;--ac:#818cf8;--ac2:#a78bfa;--bd:#2a2e40;--ann:#3a2f10;--annt:#ffd98a}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;line-height:1.6}
 .hero{position:relative;background:linear-gradient(135deg,var(--ac),var(--ac2));color:#fff;padding:28px 16px 32px;text-align:center}
 .hero h1{margin:0 0 6px;font-size:1.35rem}
 .hero p{margin:0;opacity:.9;font-size:.95rem}
 .hb{position:absolute;top:12px;right:12px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.22);color:#fff;font-size:1.4rem;line-height:1;cursor:pointer}
+.ann{background:var(--ann);color:var(--annt);padding:10px 16px;text-align:center;font-weight:600;white-space:pre-line}
 main{max-width:760px;margin:0 auto;padding:16px}
+#q{width:100%;padding:12px;border:1px solid var(--bd);border-radius:12px;background:var(--card);color:var(--tx);font:inherit;margin-bottom:14px}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
 @media (min-width:600px){.grid{grid-template-columns:repeat(3,1fr)}}
 .sub{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:20px 10px;text-align:center;cursor:pointer;color:inherit;font:inherit;width:100%}
@@ -21,6 +23,7 @@ main{max-width:760px;margin:0 auto;padding:16px}
 .sub b{display:block;margin-top:6px}
 .back{background:none;border:0;color:var(--ac);font:inherit;cursor:pointer;padding:4px 0;margin-bottom:8px}
 h2{margin:6px 0 12px;font-size:1.2rem}
+h3{margin:16px 0 8px;font-size:1rem;color:var(--ac)}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:4px 14px}
 .f{padding:12px 0;border-top:1px solid var(--bd)}
 .f:first-child{border-top:0}
@@ -37,13 +40,14 @@ footer a{color:var(--ac);text-decoration:none;font-weight:600}
   <h1>🎓 طلاب هندسة تقنيات الذكاء الاصطناعي</h1>
   <p>ملازم ومصادر المواد الدراسية</p>
 </div>
+<div class="ann" id="ann" hidden></div>
 <main id="app"></main>
 <footer>
   تصميم وإنشاء: <b>مصطفى الزبيدي</b><br>
   <a href="https://t.me/mkabsl" target="_blank" rel="noopener">تيليغرام: <span dir="ltr">@mkabsl</span></a>
 </footer>
 <script>
-/* المجلدات: ارفع كل ملزمة داخل مجلد مادتها، والموقع يعرضها تلقائياً. لا تحتاج تغيّر شي هنا. */
+/* لا تحتاج تغيّر شي هنا. ارفع الملازم داخل مجلد المادة (أو مجلد قسم داخلها) والموقع يعرضها. */
 const SUBJECTS = [
   { k: "math", n: "أساسيات الرياضيات", e: "➗" },
   { k: "circuits", n: "الدوائر الكهربائية", e: "⚡" },
@@ -52,6 +56,8 @@ const SUBJECTS = [
   { k: "ai", n: "الذكاء الاصطناعي", e: "🤖" },
   { k: "drawing", n: "الرسم الهندسي", e: "📐" }
 ];
+const LABELS = { lectures: "المحاضرات", exams: "أسئلة سنوات سابقة", solutions: "الحلول", labs: "المختبر", summaries: "ملخصات" };
+const ORDER = ["lectures", "summaries", "exams", "solutions", "labs"];
 const OWNER = location.hostname.split(".")[0];
 const REPO = location.pathname.split("/")[1] || "";
 const SKIP = ["start.txt", ".gitkeep", "readme.md"];
@@ -60,12 +66,14 @@ const app = document.getElementById("app"), hb = document.getElementById("hb");
 const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
 const fmt = b => !b ? "" : b > 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
 const pretty = f => f.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
+const secLabel = s => LABELS[s.toLowerCase()] || s.replace(/[_-]+/g, " ");
+const href = (k, f) => k + "/" + (f.sec ? encodeURIComponent(f.sec) + "/" : "") + encodeURIComponent(f.name);
 
 let ALL = null;
 async function loadAll() {
   if (ALL) return ALL;
   try {
-    const c = JSON.parse(localStorage.getItem("all"));
+    const c = JSON.parse(localStorage.getItem("all2"));
     if (c && Date.now() - c.t < TTL) return (ALL = c.v);
   } catch (e) {}
   const r = await fetch("https://api.github.com/repos/" + OWNER + "/" + REPO + "/git/trees/main?recursive=1");
@@ -76,15 +84,29 @@ async function loadAll() {
   data.tree.forEach(x => {
     if (x.type !== "blob") return;
     const p = x.path.split("/");
-    if (p.length !== 2 || !v[p[0]] || SKIP.includes(p[1].toLowerCase())) return;
-    v[p[0]].push({ name: p[1], size: x.size });
+    if (p.length < 2 || p.length > 3 || !v[p[0]]) return;
+    const name = p[p.length - 1];
+    if (SKIP.includes(name.toLowerCase())) return;
+    v[p[0]].push({ name, size: x.size, sec: p.length === 3 ? p[1] : "" });
   });
-  try { localStorage.setItem("all", JSON.stringify({ t: Date.now(), v })); } catch (e) {}
+  try { localStorage.setItem("all2", JSON.stringify({ t: Date.now(), v })); } catch (e) {}
   return (ALL = v);
 }
 
+function fileRow(sub, f, showWhere) {
+  const r = el("div", "f");
+  const a = el("a", "", "📄 " + pretty(f.name));
+  a.href = href(sub.k, f); a.target = "_blank"; a.rel = "noopener";
+  r.appendChild(a);
+  const meta = (showWhere ? sub.n + (f.sec ? " › " + secLabel(f.sec) : "") + "  ·  " : "") + fmt(f.size);
+  r.appendChild(el("div", "sz", meta));
+  return r;
+}
+
 function home() {
+  const q = el("input"); q.id = "q"; q.type = "search"; q.placeholder = "🔍 ابحث عن ملزمة...";
   const g = el("div", "grid");
+  const res = el("div"); res.hidden = true;
   const counts = {};
   SUBJECTS.forEach(s => {
     const b = el("button", "sub");
@@ -93,10 +115,26 @@ function home() {
     b.onclick = () => { location.hash = s.k; };
     g.appendChild(b);
   });
-  app.appendChild(g);
+  app.append(q, g, res);
   loadAll().then(all => {
     SUBJECTS.forEach(s => { counts[s.k].textContent = all[s.k].length + " ملزمة"; });
   }).catch(() => {});
+  q.oninput = async () => {
+    const t = q.value.trim().toLowerCase();
+    res.textContent = "";
+    if (!t) { res.hidden = true; g.hidden = false; return; }
+    g.hidden = true; res.hidden = false;
+    let all;
+    try { all = await loadAll(); } catch (e) { res.appendChild(el("div", "empty", "تعذر البحث الآن، حاول بعد قليل.")); return; }
+    if (q.value.trim().toLowerCase() !== t) return;
+    const card = el("div", "card");
+    let n = 0;
+    SUBJECTS.forEach(s => all[s.k].forEach(f => {
+      const hay = (pretty(f.name) + " " + s.n + " " + (f.sec ? secLabel(f.sec) : "")).toLowerCase();
+      if (hay.includes(t)) { card.appendChild(fileRow(s, f, true)); n++; }
+    }));
+    res.appendChild(n ? card : el("div", "empty", "لا توجد نتائج"));
+  };
 }
 
 async function subject(sub) {
@@ -110,15 +148,19 @@ async function subject(sub) {
   catch (e) { if (location.hash.slice(1) === sub.k) box.textContent = "تعذر تحميل الملازم الآن، حاول بعد قليل."; return; }
   if (location.hash.slice(1) !== sub.k) return;
   if (!files.length) { box.textContent = "لا توجد ملازم بعد"; return; }
-  const c = el("div", "card");
-  files.forEach(f => {
-    const r = el("div", "f");
-    const a = el("a", "", "📄 " + pretty(f.name));
-    a.href = sub.k + "/" + encodeURIComponent(f.name); a.target = "_blank"; a.rel = "noopener";
-    r.append(a, el("div", "sz", fmt(f.size)));
-    c.appendChild(r);
+  const secs = [...new Set(files.map(f => f.sec))].sort((a, b) => {
+    if (!a) return -1; if (!b) return 1;
+    const ia = ORDER.indexOf(a.toLowerCase()), ib = ORDER.indexOf(b.toLowerCase());
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b);
   });
-  box.replaceWith(c);
+  const wrap = el("div");
+  secs.forEach(sec => {
+    if (secs.length > 1) wrap.appendChild(el("h3", "", sec ? secLabel(sec) : "ملازم"));
+    const c = el("div", "card");
+    files.filter(f => f.sec === sec).forEach(f => c.appendChild(fileRow(sub, f, false)));
+    wrap.appendChild(c);
+  });
+  box.replaceWith(wrap);
 }
 
 function render() {
@@ -130,6 +172,11 @@ function render() {
 hb.onclick = () => { location.hash = ""; };
 window.addEventListener("hashchange", render);
 render();
+
+fetch("announcement.txt", { cache: "no-store" })
+  .then(r => r.ok ? r.text() : "")
+  .then(t => { t = t.trim(); if (t) { const a = document.getElementById("ann"); a.textContent = t; a.hidden = false; } })
+  .catch(() => {});
 </script>
 </body>
 </html>
