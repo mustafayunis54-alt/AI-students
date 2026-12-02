@@ -35,6 +35,16 @@ h3{margin:16px 0 8px;font-size:1rem;color:var(--ac)}
 .trbtn{background:var(--ac);color:#fff;border:0;border-radius:10px;padding:10px 16px;font:inherit;cursor:pointer}
 .trmain{font-size:1.25rem;font-weight:700;margin-top:10px}
 .trbox{margin-top:18px;padding:14px}
+.wide{display:flex;align-items:center;justify-content:center;gap:10px;padding:14px;margin-bottom:14px}
+.wide .e{font-size:1.4rem;margin:0}
+[hidden]{display:none!important}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.grid2 .wide{margin-bottom:0;flex-direction:column;gap:2px}
+.wgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media (min-width:600px){.wgrid{grid-template-columns:repeat(3,1fr)}}
+.wc{background:var(--card);border:1px solid var(--bd);border-radius:14px;overflow:hidden}
+.wc img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block;background:var(--bd)}
+.wc .dl{display:block;text-align:center;padding:10px;color:var(--ac);font-weight:600;text-decoration:none}
 footer{text-align:center;color:var(--mut);padding:22px 16px 30px;font-size:.9rem}
 footer a{color:var(--ac);text-decoration:none;font-weight:600}
 </style>
@@ -78,7 +88,7 @@ let ALL = null;
 async function loadAll() {
   if (ALL) return ALL;
   try {
-    const c = JSON.parse(localStorage.getItem("all2"));
+    const c = JSON.parse(localStorage.getItem("all4"));
     if (c && Date.now() - c.t < TTL) return (ALL = c.v);
   } catch (e) {}
   const r = await fetch("https://api.github.com/repos/" + OWNER + "/" + REPO + "/git/trees/main?recursive=1");
@@ -86,6 +96,8 @@ async function loadAll() {
   const data = await r.json();
   const v = {};
   SUBJECTS.forEach(s => v[s.k] = []);
+  v.schedule = [];
+  v.wallpapers = [];
   data.tree.forEach(x => {
     if (x.type !== "blob") return;
     const p = x.path.split("/");
@@ -94,7 +106,7 @@ async function loadAll() {
     if (SKIP.includes(name.toLowerCase())) return;
     v[p[0]].push({ name, size: x.size, sec: p.length === 3 ? p[1] : "" });
   });
-  try { localStorage.setItem("all2", JSON.stringify({ t: Date.now(), v })); } catch (e) {}
+  try { localStorage.setItem("all4", JSON.stringify({ t: Date.now(), v })); } catch (e) {}
   return (ALL = v);
 }
 
@@ -142,6 +154,13 @@ function translator() {
 
 function home() {
   const q = el("input"); q.id = "q"; q.type = "search"; q.placeholder = "🔍 ابحث عن ملزمة...";
+  const sb = el("div", "grid2");
+  [["schedule", "📅", "الجدول الدراسي"], ["wallpapers", "🖼️", "خلفيات"]].forEach(([k, e, n]) => {
+    const b = el("button", "sub wide");
+    b.append(el("span", "e", e), el("b", "", n));
+    b.onclick = () => { location.hash = k; };
+    sb.appendChild(b);
+  });
   const g = el("div", "grid");
   const res = el("div"); res.hidden = true;
   const counts = {};
@@ -152,15 +171,15 @@ function home() {
     b.onclick = () => { location.hash = s.k; };
     g.appendChild(b);
   });
-  app.append(q, g, res, translator());
+  app.append(q, sb, g, res, translator());
   loadAll().then(all => {
     SUBJECTS.forEach(s => { counts[s.k].textContent = all[s.k].length + " ملزمة"; });
   }).catch(() => {});
   q.oninput = async () => {
     const t = q.value.trim().toLowerCase();
     res.textContent = "";
-    if (!t) { res.hidden = true; g.hidden = false; return; }
-    g.hidden = true; res.hidden = false;
+    if (!t) { res.hidden = true; g.hidden = sb.hidden = false; return; }
+    g.hidden = sb.hidden = true; res.hidden = false;
     let all;
     try { all = await loadAll(); } catch (e) { res.appendChild(el("div", "empty", "تعذر البحث الآن، حاول بعد قليل.")); return; }
     if (q.value.trim().toLowerCase() !== t) return;
@@ -201,11 +220,72 @@ async function subject(sub) {
   app.appendChild(translator());
 }
 
+async function schedule() {
+  const back = el("button", "back", "→ رجوع للرئيسية");
+  back.onclick = () => { location.hash = ""; };
+  app.append(back, el("h2", "", "📅 الجدول الدراسي"));
+  const box = el("div", "empty", "جاري التحميل...");
+  app.appendChild(box);
+  let files;
+  try { files = (await loadAll()).schedule || []; }
+  catch (e) { if (location.hash.slice(1) === "schedule") box.textContent = "تعذر تحميل الجدول الآن، حاول بعد قليل."; return; }
+  if (location.hash.slice(1) !== "schedule") return;
+  if (!files.length) { box.textContent = "لم يُرفع الجدول بعد"; return; }
+  const wrap = el("div");
+  files.slice().sort((x, y) => x.name.localeCompare(y.name)).forEach(f => {
+    const url = "schedule/" + encodeURIComponent(f.name);
+    if (/\.(png|jpe?g|webp|gif)$/i.test(f.name)) {
+      const a = el("a"); a.href = url; a.target = "_blank"; a.rel = "noopener";
+      const im = el("img"); im.src = url; im.alt = "الجدول الدراسي";
+      im.style.cssText = "width:100%;display:block;border-radius:12px;border:1px solid var(--bd);margin-bottom:12px";
+      a.appendChild(im);
+      wrap.append(a, el("div", "sz", "اضغط على الصورة لتكبيرها"));
+    } else {
+      const c = el("div", "card");
+      const r = el("div", "f");
+      const a = el("a", "", "📄 " + pretty(f.name));
+      a.href = url; a.target = "_blank"; a.rel = "noopener";
+      r.append(a, el("div", "sz", fmt(f.size)));
+      c.appendChild(r);
+      wrap.appendChild(c);
+    }
+  });
+  box.replaceWith(wrap);
+}
+
+async function wallpapers() {
+  const back = el("button", "back", "→ رجوع للرئيسية");
+  back.onclick = () => { location.hash = ""; };
+  app.append(back, el("h2", "", "🖼️ الخلفيات"));
+  const box = el("div", "empty", "جاري التحميل...");
+  app.appendChild(box);
+  let files;
+  try { files = ((await loadAll()).wallpapers || []).filter(f => /\.(png|jpe?g|webp|gif|avif)$/i.test(f.name)); }
+  catch (e) { if (location.hash.slice(1) === "wallpapers") box.textContent = "تعذر تحميل الخلفيات الآن، حاول بعد قليل."; return; }
+  if (location.hash.slice(1) !== "wallpapers") return;
+  if (!files.length) { box.textContent = "لا توجد خلفيات بعد"; return; }
+  const g = el("div", "wgrid");
+  files.forEach(f => {
+    const url = "wallpapers/" + encodeURIComponent(f.name);
+    const c = el("div", "wc");
+    const a = el("a"); a.href = url; a.target = "_blank"; a.rel = "noopener";
+    const im = el("img"); im.src = url; im.loading = "lazy"; im.alt = pretty(f.name);
+    a.appendChild(im);
+    const d = el("a", "dl", "⬇️ تحميل" + (f.size ? " (" + fmt(f.size) + ")" : ""));
+    d.href = url; d.download = f.name;
+    c.append(a, d);
+    g.appendChild(c);
+  });
+  box.replaceWith(g);
+}
+
 function render() {
   app.textContent = "";
-  const sub = SUBJECTS.find(s => s.k === location.hash.slice(1));
-  hb.hidden = !sub;
-  if (sub) subject(sub); else home();
+  const h = location.hash.slice(1);
+  const sub = SUBJECTS.find(s => s.k === h);
+  const page = h === "schedule" ? schedule : h === "wallpapers" ? wallpapers : null;
+  hb.hidden = !sub && !page;
+  if (sub) subject(sub); else if (page) page(); else home();
 }
 hb.onclick = () => { location.hash = ""; };
 window.addEventListener("hashchange", render);
