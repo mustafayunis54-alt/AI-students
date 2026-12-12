@@ -45,6 +45,9 @@ h3{margin:16px 0 8px;font-size:1rem;color:var(--ac)}
 .wc{background:var(--card);border:1px solid var(--bd);border-radius:14px;overflow:hidden}
 .wc img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block;background:var(--bd)}
 .wc .dl{display:block;text-align:center;padding:10px;color:var(--ac);font-weight:600;text-decoration:none}
+.grid2 .sub:last-child:nth-child(odd){grid-column:1/-1}
+a.trbtn{display:inline-block;text-decoration:none}
+.pt{white-space:pre-line;color:var(--mut);font-size:.9rem;margin:6px 0 10px}
 footer{text-align:center;color:var(--mut);padding:22px 16px 30px;font-size:.9rem}
 footer a{color:var(--ac);text-decoration:none;font-weight:600}
 </style>
@@ -155,7 +158,7 @@ function translator() {
 function home() {
   const q = el("input"); q.id = "q"; q.type = "search"; q.placeholder = "🔍 ابحث عن ملزمة...";
   const sb = el("div", "grid2");
-  [["schedule", "📅", "الجدول الدراسي"], ["wallpapers", "🖼️", "خلفيات"]].forEach(([k, e, n]) => {
+  [["schedule", "📅", "الجدول الدراسي"], ["wallpapers", "🖼️", "خلفيات"], ["simplify", "🧠", "تبسيط الشرح"]].forEach(([k, e, n]) => {
     const b = el("button", "sub wide");
     b.append(el("span", "e", e), el("b", "", n));
     b.onclick = () => { location.hash = k; };
@@ -279,11 +282,62 @@ async function wallpapers() {
   box.replaceWith(g);
 }
 
+const PROMPTS = [
+  { t: "ملخص وأسئلة", p: "هذي صورة من شرح دراسي. اقرأها بدقة وبسّط الشرح كأنك تشرح لطالب مبتدئ، وسوّي: 1) ملخص بنقاط قصيرة. 2) أهم المصطلحات مع معناها بالعربي والإنكليزي. 3) ثلاثة أسئلة تدريبية مع حلولها." },
+  { t: "رسم ومخطط توضيحي", p: "اشرح محتوى هذه الصورة بشكل مبسط، وارسم مخططاً توضيحياً أو خريطة ذهنية تجمع الأفكار الرئيسية وكيف ترتبط ببعضها. اجعل النص داخل الرسم قصيراً وواضحاً." },
+  { t: "شرح خطوة بخطوة", p: "اشرح محتوى هذه الصورة خطوة بخطوة بأسلوب بسيط، مع مثال رقمي بسيط لكل فكرة. وإذا فيها معادلات أو رموز، اشرح معنى كل رمز." }
+];
+const AI_LINKS = [["ChatGPT", "https://chatgpt.com"], ["Gemini", "https://gemini.google.com"], ["Claude", "https://claude.ai"]];
+
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) {}
+  const ta = document.createElement("textarea");
+  ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch (e) {}
+  ta.remove();
+  return ok;
+}
+
+function simplify() {
+  const back = el("button", "back", "→ رجوع للرئيسية");
+  back.onclick = () => { location.hash = ""; };
+  app.append(back, el("h2", "", "🧠 تبسيط الشرح بالذكاء الاصطناعي"));
+  const how = el("div", "card trbox"); how.style.marginTop = "0";
+  how.appendChild(el("b", "", "كيف تستخدمها؟"));
+  how.appendChild(el("div", "pt", "1) صوّر صفحة الشرح أو الملزمة.\n2) انسخ أحد الأوامر تحت.\n3) افتح أحد تطبيقات الذكاء الاصطناعي، وأرفق الصورة، والصق الأمر."));
+  app.appendChild(how);
+  PROMPTS.forEach(x => {
+    const c = el("div", "card trbox");
+    c.appendChild(el("b", "", x.t));
+    c.appendChild(el("div", "pt", x.p));
+    const b = el("button", "trbtn", "📋 نسخ الأمر");
+    b.onclick = async () => {
+      const ok = await copyText(x.p);
+      b.textContent = ok ? "تم النسخ ✓" : "تعذر النسخ، انسخه يدوياً";
+      setTimeout(() => { b.textContent = "📋 نسخ الأمر"; }, 2000);
+    };
+    c.appendChild(b);
+    app.appendChild(c);
+  });
+  const l = el("div", "card trbox");
+  l.appendChild(el("b", "", "افتح تطبيق الذكاء الاصطناعي"));
+  const row = el("div", "trrow"); row.style.flexWrap = "wrap";
+  AI_LINKS.forEach(([n, u]) => {
+    const a = el("a", "trbtn", n); a.href = u; a.target = "_blank"; a.rel = "noopener";
+    row.appendChild(a);
+  });
+  l.appendChild(row);
+  l.appendChild(el("div", "pt", "تنبيه: الذكاء الاصطناعي ممكن يغلط، فراجع الجواب مع الملزمة ومع الدكتور. والصورة تنرسل للتطبيق اللي تختاره، فلا ترفع شي خاص."));
+  app.appendChild(l);
+}
+
 function render() {
   app.textContent = "";
   const h = location.hash.slice(1);
   const sub = SUBJECTS.find(s => s.k === h);
-  const page = h === "schedule" ? schedule : h === "wallpapers" ? wallpapers : null;
+  const page = h === "schedule" ? schedule : h === "wallpapers" ? wallpapers : h === "simplify" ? simplify : null;
   hb.hidden = !sub && !page;
   if (sub) subject(sub); else if (page) page(); else home();
 }
