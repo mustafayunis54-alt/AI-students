@@ -48,6 +48,8 @@ h3{margin:16px 0 8px;font-size:1rem;color:var(--ac)}
 .grid2 .sub:last-child:nth-child(odd){grid-column:1/-1}
 a.trbtn{display:inline-block;text-decoration:none}
 .pt{white-space:pre-line;color:var(--mut);font-size:.9rem;margin:6px 0 10px}
+.fr{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.dlb{flex-shrink:0;color:var(--ac);font-weight:600;text-decoration:none;border:1px solid var(--bd);border-radius:10px;padding:6px 10px;font-size:.85rem}
 footer{text-align:center;color:var(--mut);padding:22px 16px 30px;font-size:.9rem}
 footer a{color:var(--ac);text-decoration:none;font-weight:600}
 </style>
@@ -114,12 +116,15 @@ async function loadAll() {
 }
 
 function fileRow(sub, f, showWhere) {
-  const r = el("div", "f");
+  const r = el("div", "f fr");
+  const info = el("div");
   const a = el("a", "", "📄 " + pretty(f.name));
   a.href = href(sub.k, f); a.target = "_blank"; a.rel = "noopener";
-  r.appendChild(a);
   const meta = (showWhere ? sub.n + (f.sec ? " › " + secLabel(f.sec) : "") + "  ·  " : "") + fmt(f.size);
-  r.appendChild(el("div", "sz", meta));
+  info.append(a, el("div", "sz", meta));
+  const d = el("a", "dlb", "⬇️ تحميل");
+  d.href = href(sub.k, f); d.download = f.name;
+  r.append(info, d);
   return r;
 }
 
